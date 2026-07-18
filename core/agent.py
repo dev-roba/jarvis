@@ -1,31 +1,65 @@
-from ai.brain import Brain
-from core.router import Router
-from core.routes import Route
-from tools.filesystem import FileSystemTool
+from __future__ import annotations
+
+from ai.planner import Planner
+
+from core.registry import ToolRegistry
+from core.validator import PlanValidator
+
+from schemas.result import ToolResult
 
 
 class Agent:
-    def __init__(self):
-        self.brain = Brain()
-        self.router = Router()
-        self.fs = FileSystemTool()
 
-    def handle(self, prompt: str) -> str:
-        route = self.router.route(prompt)
+    def __init__(
 
-        if route is Route.CHAT:
-            return self.brain.ask(prompt)
+        self,
 
-        if route is Route.FILESYSTEM:
-            text = prompt.lower()
+        planner: Planner,
 
-            if text.startswith("create folder"):
-                name = prompt[len("create folder"):].strip()
-                return self.fs.create_folder(name)
+        registry: ToolRegistry,
 
-            if text.startswith("list folders"):
-                return self.fs.list_folders()
+    ):
 
-            return "Filesystem command not recognized."
+        self.planner = planner
 
-        return f"[{route.value.upper()}] Tool not implemented yet."
+        self.registry = registry
+
+        self.validator = PlanValidator(registry)
+
+    def handle(
+        self,
+        prompt: str,
+    ) -> list[ToolResult]:
+
+        planning = self.planner.plan(prompt)
+
+        if not planning.success:
+
+            return [
+
+                ToolResult(
+                    success=False,
+                    message="\n".join(planning.errors),
+                )
+
+            ]
+
+        validation = self.validator.validate(
+            planning.plan,
+        )
+
+        if validation is not None:
+
+            return [validation]
+
+        results = []
+
+        for call in planning.plan.steps:
+
+            results.append(
+
+                self.registry.execute(call)
+
+            )
+
+        return results
