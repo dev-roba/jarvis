@@ -2,20 +2,25 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from schemas.metadata import ToolMetadata
 from schemas.result import ToolResult
 from schemas.tool import ToolCall
 from tools.base import BaseTool
 
 
 class FileSystemTool(BaseTool):
-    """
-    Safe filesystem operations inside the workspace directory.
-    """
 
-    name = "filesystem"
-    description = "Manage files and directories."
+    metadata = ToolMetadata(
+        name="filesystem",
+        description="Manage files and directories.",
+        actions={
+            "create_folder": "Create a folder.",
+            "list_directory": "List directory contents.",
+        },
+    )
 
     def __init__(self, workspace: Path):
+
         self.workspace = workspace.resolve()
 
         self._actions = {
@@ -24,38 +29,43 @@ class FileSystemTool(BaseTool):
         }
 
     def execute(self, call: ToolCall) -> ToolResult:
+
         handler = self._actions.get(call.action)
 
         if handler is None:
+
             return ToolResult(
                 success=False,
-                message=f"Unknown filesystem action: {call.action}",
+                message=f"Unknown action '{call.action}'.",
             )
 
         return handler(call)
 
     def _create_folder(self, call: ToolCall) -> ToolResult:
-        name = call.arguments.get("name")
 
-        if not name:
+        folder_name = call.arguments.get("name")
+
+        if not folder_name:
+
             return ToolResult(
                 success=False,
-                message="Missing folder name.",
+                message="Folder name missing.",
             )
 
-        path = self.workspace / name
+        folder = self.workspace / folder_name
 
-        path.mkdir(parents=True, exist_ok=True)
+        folder.mkdir(parents=True, exist_ok=True)
 
         return ToolResult(
             success=True,
-            message=f"Folder '{name}' created.",
+            message=f"Folder '{folder_name}' created.",
             data={
-                "path": str(path),
+                "path": str(folder),
             },
         )
 
     def _list_directory(self, call: ToolCall) -> ToolResult:
+
         files = sorted(
             item.name
             for item in self.workspace.iterdir()

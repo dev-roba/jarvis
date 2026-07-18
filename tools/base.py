@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import Any
+
+from schemas.metadata import ToolMetadata
+from schemas.result import ToolResult
+from schemas.tool import ToolCall
 
 
 class BaseTool(ABC):
@@ -9,14 +12,11 @@ class BaseTool(ABC):
     Base class for every JARVIS tool.
     """
 
-    name: str
-    description: str
+    metadata: ToolMetadata
 
     @abstractmethod
-    def execute(self, **kwargs: Any) -> Any:
+    def execute(self, call: ToolCall) -> ToolResult:
         """
-        Execute the tool.
-
-        Every tool implements this method.
+        Execute a validated tool request.
         """
         raise NotImplementedError

@@ -1,46 +1,55 @@
 from __future__ import annotations
 
-from tools.base import BaseTool
-from schemas.tool import ToolCall
+from core.permissions import PermissionManager
+from schemas.metadata import ToolMetadata
 from schemas.result import ToolResult
+from schemas.tool import ToolCall
+from tools.base import BaseTool
 
 
 class ToolRegistry:
     """
-    Stores and executes all registered tools.
+    Stores and executes registered tools.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, permissions: PermissionManager):
+
+        self._permissions = permissions
         self._tools: dict[str, BaseTool] = {}
 
     def register(self, tool: BaseTool) -> None:
-        """
-        Register a tool instance.
-        """
-        self._tools[tool.name] = tool
+
+        self._tools[tool.metadata.name] = tool
 
     def get(self, name: str) -> BaseTool | None:
-        """
-        Retrieve a tool by name.
-        """
+
         return self._tools.get(name)
 
-    def list_tools(self) -> list[str]:
-        """
-        List all registered tool names.
-        """
-        return sorted(self._tools.keys())
-
     def execute(self, call: ToolCall) -> ToolResult:
-        """
-        Execute a ToolCall using the registered tool.
-        """
+
+        denied = self._permissions.allow(call)
+
+        if denied is not None:
+            return denied
+
         tool = self.get(call.tool)
 
         if tool is None:
+
             return ToolResult(
                 success=False,
-                message=f"Unknown tool: {call.tool}",
+                message=f"Unknown tool '{call.tool}'.",
             )
 
         return tool.execute(call)
+
+    def available_tools(self) -> list[ToolMetadata]:
+
+        return [tool.metadata for tool in self._tools.values()]
+
+    def describe(self) -> dict[str, dict[str, str]]:
+
+        return {
+            tool.metadata.name: tool.metadata.actions
+            for tool in self._tools.values()
+        }

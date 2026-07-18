@@ -1,14 +1,23 @@
+from core.permissions import PermissionManager
 from core.registry import ToolRegistry
+from schemas.metadata import ToolMetadata
 from schemas.result import ToolResult
 from schemas.tool import ToolCall
 from tools.base import BaseTool
 
 
 class DummyTool(BaseTool):
-    name = "dummy"
-    description = "Dummy testing tool"
+
+    metadata = ToolMetadata(
+        name="dummy",
+        description="Dummy tool",
+        actions={
+            "run": "Execute dummy.",
+        },
+    )
 
     def execute(self, call: ToolCall) -> ToolResult:
+
         return ToolResult(
             success=True,
             message=f"Executed {call.action}",
@@ -16,7 +25,8 @@ class DummyTool(BaseTool):
 
 
 def test_register_tool():
-    registry = ToolRegistry()
+
+    registry = ToolRegistry(PermissionManager())
 
     registry.register(DummyTool())
 
@@ -24,7 +34,8 @@ def test_register_tool():
 
 
 def test_execute_tool():
-    registry = ToolRegistry()
+
+    registry = ToolRegistry(PermissionManager())
 
     registry.register(DummyTool())
 
@@ -40,7 +51,8 @@ def test_execute_tool():
 
 
 def test_unknown_tool():
-    registry = ToolRegistry()
+
+    registry = ToolRegistry(PermissionManager())
 
     result = registry.execute(
         ToolCall(
@@ -49,4 +61,16 @@ def test_unknown_tool():
         )
     )
 
-    assert result.success is False
+    assert not result.success
+
+
+def test_describe():
+
+    registry = ToolRegistry(PermissionManager())
+
+    registry.register(DummyTool())
+
+    description = registry.describe()
+
+    assert "dummy" in description
+    assert "run" in description["dummy"]
